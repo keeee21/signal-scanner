@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signal Trail</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            color: #fff;
+            font-family: 'Arial', 'Helvetica', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        #container {
+            border: 3px solid #ff6b00;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            box-shadow: 0 0 30px rgba(255, 107, 0, 0.5), inset 0 0 30px rgba(255, 107, 0, 0.1);
+            position: relative;
+        }
+
+        #container::before {
+            content: 'SIGNAL SCANNER';
+            position: absolute;
+            top: -15px;
+            left: 20px;
+            background: #000;
+            padding: 0 10px;
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: #ff6b00;
+        }
+
+        #container::after {
+            content: 'v1.0.3';
+            position: absolute;
+            bottom: -15px;
+            right: 20px;
+            background: #000;
+            padding: 0 10px;
+            font-size: 10px;
+            letter-spacing: 1px;
+            color: #666;
+        }
+
+        #radar-container {
+            position: relative;
+            width: 400px;
+            height: 400px;
+        }
+
+        #radar {
+            border-radius: 50%;
+            background: radial-gradient(circle, #1a0a00 0%, #000 100%);
+            border: 2px solid #ff6b00;
+        }
+
+        #score {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 96px;
+            font-weight: bold;
+            text-shadow: 0 0 30px currentColor;
+            transition: color 0.3s;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            letter-spacing: -5px;
+        }
+
+        #status {
+            margin-top: 20px;
+            font-size: 20px;
+            text-align: center;
+            color: #ff6b00;
+            letter-spacing: 3px;
+            font-weight: bold;
+            animation: blink 1.5s infinite;
+        }
+
+        #info-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+            font-size: 14px;
+            color: #888;
+        }
+
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #333;
+            padding: 3px 0;
+        }
+
+        .info-label {
+            color: #666;
+        }
+
+        .info-value {
+            color: #ff6b00;
+            font-family: monospace;
+        }
+
+        .ping {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            border: 2px solid;
+            border-radius: 50%;
+            animation: sonar 3s ease-out;
+            pointer-events: none;
+        }
+
+        @keyframes sonar {
+            0% {
+                width: 0;
+                height: 0;
+                opacity: 1;
+            }
+            100% {
+                width: 400px;
+                height: 400px;
+                opacity: 0;
+            }
+        }
+
+        @keyframes blink {
+            0%, 50%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.3; }
+        }
+
+        #mission-panel {
+            margin-top: 20px;
+            border: 2px solid #ff6b00;
+            padding: 15px;
+            background: rgba(255, 107, 0, 0.05);
+            position: relative;
+        }
+
+        #mission-panel::before {
+            content: 'MISSION';
+            position: absolute;
+            top: -12px;
+            left: 15px;
+            background: #000;
+            padding: 0 8px;
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: #ff6b00;
+        }
+
+        #mission-text {
+            font-size: 20px;
+            color: #fff;
+            text-align: center;
+            margin-bottom: 10px;
+            letter-spacing: 0.5px;
+            font-weight: bold;
+        }
+
+        #mission-status {
+            font-size: 16px;
+            color: #888;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        #mission-status.cleared {
+            color: #00ff00;
+            font-weight: bold;
+        }
+
+        #shuffle-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            border: 2px solid #ff6b00;
+            color: #ff6b00;
+            font-family: 'Arial', sans-serif;
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        #shuffle-btn:hover {
+            background: rgba(255, 107, 0, 0.2);
+        }
+
+        #shuffle-btn:active {
+            background: rgba(255, 107, 0, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="radar-container">
+            <canvas id="radar" width="400" height="400"></canvas>
+            <div id="score">--</div>
+        </div>
+        <div id="status">STANDBY</div>
+        <div id="info-panel">
+            <div class="info-item">
+                <span class="info-label">STATUS</span>
+                <span class="info-value" id="pattern">--</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">RANGE</span>
+                <span class="info-value" id="distance">--m</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">STRENGTH</span>
+                <span class="info-value" id="sync">--%</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">QUALITY</span>
+                <span class="info-value" id="atfield">--</span>
+            </div>
+        </div>
+        <div id="mission-panel">
+            <div id="mission-text">--</div>
+            <div id="mission-status">Press SHUFFLE to start</div>
+            <button id="shuffle-btn">SHUFFLE MISSION</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('radar');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const statusEl = document.getElementById('status');
+        const container = document.getElementById('radar-container');
+        const patternEl = document.getElementById('pattern');
+        const distanceEl = document.getElementById('distance');
+        const syncEl = document.getElementById('sync');
+        const atfieldEl = document.getElementById('atfield');
+        const missionTextEl = document.getElementById('mission-text');
+        const missionStatusEl = document.getElementById('mission-status');
+        const shuffleBtn = document.getElementById('shuffle-btn');
+
+        let currentScore = 0;
+        let audioContext;
+        let currentMission = null;
+
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function beep(score) {
+            initAudio();
+
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            const frequency = 200 + score * 8;
+            oscillator.frequency.value = frequency;
+            gainNode.gain.value = 0.15;
+
+            if (score < 30) {
+                oscillator.type = 'sawtooth';
+            } else if (score < 60) {
+                oscillator.type = 'square';
+            } else {
+                oscillator.type = 'sine';
+            }
+
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+
+        function getColor(score) {
+            if (score >= 70) return '#00ff00';
+            if (score >= 40) return '#ffaa00';
+            return '#ff0000';
+        }
+
+        function createPing() {
+            const ping = document.createElement('div');
+            ping.className = 'ping';
+            ping.style.borderColor = getColor(currentScore);
+            container.appendChild(ping);
+            setTimeout(() => ping.remove(), 3000);
+        }
+
+        function drawRadarGrid() {
+            ctx.clearRect(0, 0, 400, 400);
+            ctx.strokeStyle = 'rgba(255, 107, 0, 0.2)';
+            ctx.lineWidth = 1;
+
+            const center = 200;
+            for (let r = 50; r <= 200; r += 50) {
+                ctx.beginPath();
+                ctx.arc(center, center, r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            for (let i = 0; i < 12; i++) {
+                const angle = (Math.PI * 2 * i) / 12;
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.lineTo(
+                    center + Math.cos(angle) * 200,
+                    center + Math.sin(angle) * 200
+                );
+                ctx.stroke();
+            }
+
+            ctx.strokeStyle = 'rgba(255, 107, 0, 0.4)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(center, 0);
+            ctx.lineTo(center, 400);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, center);
+            ctx.lineTo(400, center);
+            ctx.stroke();
+        }
+
+        async function measureWiFi() {
+            try {
+                const connection = navigator.connection;
+                let score = 50;
+
+                if (connection) {
+                    const downlink = connection.downlink || 0;
+                    const rtt = connection.rtt || 100;
+
+                    score = Math.min(100, Math.max(0,
+                        (downlink * 10) - (rtt / 10)
+                    ));
+                }
+
+                const start = Date.now();
+                await fetch('?t=' + Date.now(), { method: 'HEAD' });
+                const latency = Date.now() - start;
+
+                score = Math.max(0, Math.min(100,
+                    score * 0.7 + (100 - Math.min(latency, 100)) * 0.3
+                ));
+
+                return Math.round(score);
+            } catch (e) {
+                return Math.round(Math.random() * 40 + 30);
+            }
+        }
+
+        async function scan() {
+            createPing();
+            currentScore = await measureWiFi();
+
+            const color = getColor(currentScore);
+            scoreEl.textContent = currentScore;
+            scoreEl.style.color = color;
+
+            let statusText = '';
+            let statusCode = 'OK';
+            let quality = 'GOOD';
+
+            if (currentScore >= 70) {
+                statusText = 'OPTIMAL';
+                statusCode = 'EXCELLENT';
+                quality = 'HIGH';
+            } else if (currentScore >= 40) {
+                statusText = 'STABLE';
+                statusCode = 'NORMAL';
+                quality = 'MEDIUM';
+            } else {
+                statusText = 'WEAK SIGNAL';
+                statusCode = 'POOR';
+                quality = 'LOW';
+            }
+
+            statusEl.textContent = statusText;
+            patternEl.textContent = statusCode;
+            atfieldEl.textContent = quality;
+
+            const distance = Math.round(100 - currentScore) + Math.round(Math.random() * 10);
+            distanceEl.textContent = distance + 'm';
+
+            syncEl.textContent = currentScore + '%';
+
+            checkMission();
+            beep(currentScore);
+            drawRadarGrid();
+        }
+
+        function generateMission() {
+            const missionTypes = [
+                { type: 'above', labels: ['の場所へ移動しろ', 'の強信号地点を探せ', 'の地点へ移動しろ'] },
+                { type: 'below', labels: ['以下のデッドゾーンを発見しろ', '以下の弱信号エリアへ移動しろ', '以下の地点を探せ'] },
+                { type: 'range', labels: ['の中間地点を探せ', 'のエリアへ移動しろ', 'の範囲を発見しろ'] }
+            ];
+
+            const missionType = missionTypes[Math.floor(Math.random() * missionTypes.length)];
+            const label = missionType.labels[Math.floor(Math.random() * missionType.labels.length)];
+
+            let min, max, text;
+
+            if (missionType.type === 'above') {
+                const range = Math.floor(Math.random() * 11) + 10;
+                max = 100;
+                min = Math.floor(Math.random() * (100 - range - 10)) + 10;
+                text = `強度${min}以上${label}`;
+            } else if (missionType.type === 'below') {
+                const range = Math.floor(Math.random() * 11) + 10;
+                min = 0;
+                max = Math.floor(Math.random() * (90 - range)) + range;
+                text = `強度${max}${label}`;
+            } else {
+                const range = Math.floor(Math.random() * 11) + 10;
+                min = Math.floor(Math.random() * (80 - range)) + 10;
+                max = min + range;
+                text = `強度${min}-${max}${label}`;
+            }
+
+            currentMission = { text, min, max, cleared: false };
+            missionTextEl.textContent = currentMission.text;
+            missionStatusEl.textContent = 'MISSION ACTIVE';
+            missionStatusEl.classList.remove('cleared');
+        }
+
+        function checkMission() {
+            if (!currentMission || currentMission.cleared) return;
+
+            if (currentScore >= currentMission.min && currentScore <= currentMission.max) {
+                currentMission.cleared = true;
+                missionStatusEl.textContent = '✓ MISSION CLEARED';
+                missionStatusEl.classList.add('cleared');
+            }
+        }
+
+        shuffleBtn.addEventListener('click', () => {
+            generateMission();
+        });
+
+        drawRadarGrid();
+        scan();
+        setInterval(scan, 3000);
+    </script>
+</body>
+</html>
